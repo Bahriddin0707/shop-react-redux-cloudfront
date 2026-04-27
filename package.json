@@ -22,7 +22,15 @@
     "cloudfront:build:deploy:nc": "npm run client:build:deploy:nc && npm run cloudfront:invalidateCache",
     "cloudfront:update:build:deploy": "npm run cloudfront:setup && npm run cloudfront:build:deploy",
     "cloudfront:update:build:deploy:nc": "npm run cloudfront:setup && npm run cloudfront:build:deploy:nc",
-    "serverless:remove": "sls remove"
+    "serverless:remove": "sls remove",
+    "cdk:install": "npm --prefix infra install",
+    "cdk:copy-build": "shx rm -rf infra/resources/build && shx mkdir -p infra/resources/build && shx cp -R dist/. infra/resources/build",
+    "cdk:synth": "npm run build && npm run cdk:copy-build && npm --prefix infra run synth",
+    "cdk:bootstrap": "npm --prefix infra run bootstrap",
+    "cdk:deploy": "npm run build && npm run cdk:copy-build && npm --prefix infra run deploy",
+    "cdk:destroy": "npm --prefix infra run destroy",
+    "cdk:invalidate": "npm --prefix infra run invalidate",
+    "cdk:build:deploy": "npm run cdk:deploy && npm run cdk:invalidate"
   },
   "dependencies": {
     "@emotion/react": "^11.9.3",
@@ -60,6 +68,7 @@
     "serverless": "^3.20.0",
     "serverless-finch": "^4.0.0",
     "serverless-s3-cleaner": "^2.0.1",
+    "shx": "^0.3.4",
     "typescript": "^4.7.4",
     "vite": "^2.9.13",
     "vitest": "^0.17.1"

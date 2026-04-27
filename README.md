@@ -69,3 +69,56 @@ Combination of `cloudfront:setup` and `cloudfront:build:deploy` commands with or
 ### `serverless:remove`
 
 Remove an entire stack configured in `serverless.yml` via CloudFormation.
+
+---
+
+## AWS CDK Deployment (Task 2.2)
+
+The frontend is deployed to AWS using the AWS CDK app located in [`infra/`](./infra). It provisions:
+
+- A **private** Amazon S3 bucket (all public access blocked) used to host the built static assets.
+- An **Amazon CloudFront** distribution that serves the bucket via **Origin Access Control (OAC)** over HTTPS, with SPA-friendly 403/404 → `/index.html` rewrites.
+- A `BucketDeployment` step that uploads `dist/` and automatically invalidates `'/*'` on every deploy.
+- CloudFormation `Outputs` for the CloudFront URL, distribution ID, and bucket name.
+
+### Prerequisites
+
+- Node.js 20+
+- AWS CLI configured (`aws configure`) with credentials that can deploy CloudFormation, S3, and CloudFront resources.
+- AWS CDK Toolkit: `npm install -g aws-cdk`
+- One-time bootstrap of the target account/region:
+
+  ```bash
+  npm run cdk:install
+  npm run cdk:bootstrap
+  ```
+
+### Deploy / update the app
+
+```bash
+# Build the React app, copy dist → infra/resources/build, then `cdk deploy`
+npm run cdk:deploy
+
+# Build + deploy + explicit CloudFront invalidation (handy for cache-busting hotfixes)
+npm run cdk:build:deploy
+
+# Manual CloudFront invalidation only (reads the distribution ID from the CFN stack outputs)
+npm run cdk:invalidate
+```
+
+> `BucketDeployment` already issues an invalidation on every `cdk deploy`. `cdk:invalidate` is provided as an explicit, standalone script as required by Task 2.2.
+
+### Tear everything down
+
+```bash
+npm run cdk:destroy
+```
+
+The bucket is configured with `RemovalPolicy.DESTROY` and `autoDeleteObjects: true`, so all hosted objects and the bucket itself are removed together with the CloudFront distribution.
+
+### Deployed URLs (Task 2.3)
+
+- **CloudFront (live site):** https://<TODO-fill-after-deploy>.cloudfront.net
+- **S3 website endpoint (should return `403 Access Denied` — bucket is private and only reachable via CloudFront/OAC):** http://<TODO-bucket-name>.s3-website-<aws-region>.amazonaws.com
+
+> Replace the placeholders above with the values printed by `cdk deploy` (`CloudFrontURL`, `BucketName`) before opening the pull request.

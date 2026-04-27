@@ -24,3 +24,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# CDK
+infra/node_modules
+infra/cdk.out
+infra/.cdk.staging
+infra/resources
+

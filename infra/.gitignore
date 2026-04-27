@@ -1,0 +1,10 @@
+*.js
+*.d.ts
+node_modules
+
+# CDK asset staging directory
+.cdk.staging
+cdk.out
+
+# Frontend build artifacts copied in by the deploy script
+resources/
