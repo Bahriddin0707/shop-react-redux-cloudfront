@@ -8,13 +8,13 @@ type CSVFileImportProps = {
 };
 
 export default function CSVFileImport({ url, title }: CSVFileImportProps) {
-  const [file, setFile] = React.useState<File>();
+  const [file, setFile] = React.useState<File | undefined>();
+  const [isUploading, setIsUploading] = React.useState(false);
 
   const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
-      const file = files[0];
-      setFile(file);
+      setFile(files[0]);
     }
   };
 
@@ -23,36 +23,60 @@ export default function CSVFileImport({ url, title }: CSVFileImportProps) {
   };
 
   const uploadFile = async () => {
-    console.log("uploadFile to", url);
+    if (!file) return;
+    setIsUploading(true);
+    try {
+      console.log("Requesting presigned URL for", file.name);
 
-    // Get the presigned URL
-    // const response = await axios({
-    //   method: "GET",
-    //   url,
-    //   params: {
-    //     name: encodeURIComponent(file.name),
-    //   },
-    // });
-    // console.log("File to upload: ", file.name);
-    // console.log("Uploading to: ", response.data);
-    // const result = await fetch(response.data, {
-    //   method: "PUT",
-    //   body: file,
-    // });
-    // console.log("Result: ", result);
-    // setFile("");
+      const presignRes = await fetch(
+        `${url}?name=${encodeURIComponent(file.name)}`,
+        { method: "GET" }
+      );
+      if (!presignRes.ok) {
+        throw new Error(
+          `Failed to get presigned URL: ${presignRes.status} ${presignRes.statusText}`
+        );
+      }
+      const presignedUrl: string = await presignRes.json();
+      console.log("Uploading to S3 via presigned URL");
+
+      const putRes = await fetch(presignedUrl, {
+        method: "PUT",
+        headers: { "Content-Type": "text/csv" },
+        body: file,
+      });
+      if (!putRes.ok) {
+        throw new Error(
+          `Upload failed: ${putRes.status} ${putRes.statusText}`
+        );
+      }
+      console.log("Upload succeeded:", putRes.status);
+      setFile(undefined);
+    } catch (err) {
+      console.error("CSV upload error", err);
+      alert(
+        err instanceof Error ? err.message : "Unknown error during upload"
+      );
+    } finally {
+      setIsUploading(false);
+    }
   };
+
   return (
     <Box>
       <Typography variant="h6" gutterBottom>
         {title}
       </Typography>
       {!file ? (
-        <input type="file" onChange={onFileChange} />
+        <input type="file" accept=".csv" onChange={onFileChange} />
       ) : (
         <div>
-          <button onClick={removeFile}>Remove file</button>
-          <button onClick={uploadFile}>Upload file</button>
+          <button onClick={removeFile} disabled={isUploading}>
+            Remove file
+          </button>
+          <button onClick={uploadFile} disabled={isUploading}>
+            {isUploading ? "Uploading..." : "Upload file"}
+          </button>
         </div>
       )}
     </Box>
