@@ -28,11 +28,25 @@ export default function CSVFileImport({ url, title }: CSVFileImportProps) {
     try {
       console.log("Requesting presigned URL for", file.name);
 
+      // Task 7: send Basic Auth header with token from localStorage.
+      const authorizationToken = localStorage.getItem("authorization_token");
+      const headers: Record<string, string> = {};
+      if (authorizationToken) {
+        headers.Authorization = `Basic ${authorizationToken}`;
+      }
+
       const presignRes = await fetch(
         `${url}?name=${encodeURIComponent(file.name)}`,
-        { method: "GET" }
+        { method: "GET", headers }
       );
       if (!presignRes.ok) {
+        if (presignRes.status === 401) {
+          alert(
+            "401 Unauthorized: Authorization header is missing. Please set 'authorization_token' in localStorage."
+          );
+        } else if (presignRes.status === 403) {
+          alert("403 Forbidden: Invalid credentials. Access denied.");
+        }
         throw new Error(
           `Failed to get presigned URL: ${presignRes.status} ${presignRes.statusText}`
         );
