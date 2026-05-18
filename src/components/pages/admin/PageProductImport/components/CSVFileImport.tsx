@@ -1,4 +1,5 @@
 import React from "react";
+import axios from "axios";
 import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
 
@@ -23,25 +24,34 @@ export default function CSVFileImport({ url, title }: CSVFileImportProps) {
   };
 
   const uploadFile = async () => {
+    if (!file) return;
     console.log("uploadFile to", url);
 
-    // Get the presigned URL
-    // const response = await axios({
-    //   method: "GET",
-    //   url,
-    //   params: {
-    //     name: encodeURIComponent(file.name),
-    //   },
-    // });
-    // console.log("File to upload: ", file.name);
-    // console.log("Uploading to: ", response.data);
-    // const result = await fetch(response.data, {
-    //   method: "PUT",
-    //   body: file,
-    // });
-    // console.log("Result: ", result);
-    // setFile("");
+    // Task 7: send Basic Auth header with token from localStorage.
+    const authorizationToken = localStorage.getItem("authorization_token");
+    const headers: Record<string, string> = {};
+    if (authorizationToken) {
+      headers.Authorization = `Basic ${authorizationToken}`;
+    }
+
+    // 1. Get presigned URL from Import Service (protected by basicAuthorizer).
+    const response = await axios.get<string>(url, {
+      params: { name: file.name },
+      headers,
+    });
+    console.log("File to upload: ", file.name);
+    console.log("Uploading to: ", response.data);
+
+    // 2. PUT the file straight to S3 using the presigned URL.
+    const result = await fetch(response.data, {
+      method: "PUT",
+      body: file,
+    });
+    console.log("Result: ", result);
+
+    setFile(undefined);
   };
+
   return (
     <Box>
       <Typography variant="h6" gutterBottom>
