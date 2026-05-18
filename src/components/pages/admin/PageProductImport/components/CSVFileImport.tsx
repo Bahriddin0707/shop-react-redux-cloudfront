@@ -1,5 +1,4 @@
 import React from "react";
-import axios from "axios";
 import Typography from "@mui/material/Typography";
 import Box from "@mui/material/Box";
 
@@ -9,13 +8,13 @@ type CSVFileImportProps = {
 };
 
 export default function CSVFileImport({ url, title }: CSVFileImportProps) {
-  const [file, setFile] = React.useState<File>();
+  const [file, setFile] = React.useState<File | undefined>();
+  const [isUploading, setIsUploading] = React.useState(false);
 
   const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
-      const file = files[0];
-      setFile(file);
+      setFile(files[0]);
     }
   };
 
@@ -25,31 +24,56 @@ export default function CSVFileImport({ url, title }: CSVFileImportProps) {
 
   const uploadFile = async () => {
     if (!file) return;
-    console.log("uploadFile to", url);
+    setIsUploading(true);
+    try {
+      console.log("Requesting presigned URL for", file.name);
 
-    // Task 7: send Basic Auth header with token from localStorage.
-    const authorizationToken = localStorage.getItem("authorization_token");
-    const headers: Record<string, string> = {};
-    if (authorizationToken) {
-      headers.Authorization = `Basic ${authorizationToken}`;
+      // Task 7: send Basic Auth header with token from localStorage.
+      const authorizationToken = localStorage.getItem("authorization_token");
+      const headers: Record<string, string> = {};
+      if (authorizationToken) {
+        headers.Authorization = `Basic ${authorizationToken}`;
+      }
+
+      const presignRes = await fetch(
+        `${url}?name=${encodeURIComponent(file.name)}`,
+        { method: "GET", headers }
+      );
+      if (!presignRes.ok) {
+        if (presignRes.status === 401) {
+          alert(
+            "401 Unauthorized: Authorization header is missing. Please set 'authorization_token' in localStorage."
+          );
+        } else if (presignRes.status === 403) {
+          alert("403 Forbidden: Invalid credentials. Access denied.");
+        }
+        throw new Error(
+          `Failed to get presigned URL: ${presignRes.status} ${presignRes.statusText}`
+        );
+      }
+      const presignedUrl: string = await presignRes.json();
+      console.log("Uploading to S3 via presigned URL");
+
+      const putRes = await fetch(presignedUrl, {
+        method: "PUT",
+        headers: { "Content-Type": "text/csv" },
+        body: file,
+      });
+      if (!putRes.ok) {
+        throw new Error(
+          `Upload failed: ${putRes.status} ${putRes.statusText}`
+        );
+      }
+      console.log("Upload succeeded:", putRes.status);
+      setFile(undefined);
+    } catch (err) {
+      console.error("CSV upload error", err);
+      alert(
+        err instanceof Error ? err.message : "Unknown error during upload"
+      );
+    } finally {
+      setIsUploading(false);
     }
-
-    // 1. Get presigned URL from Import Service (protected by basicAuthorizer).
-    const response = await axios.get<string>(url, {
-      params: { name: file.name },
-      headers,
-    });
-    console.log("File to upload: ", file.name);
-    console.log("Uploading to: ", response.data);
-
-    // 2. PUT the file straight to S3 using the presigned URL.
-    const result = await fetch(response.data, {
-      method: "PUT",
-      body: file,
-    });
-    console.log("Result: ", result);
-
-    setFile(undefined);
   };
 
   return (
@@ -58,11 +82,15 @@ export default function CSVFileImport({ url, title }: CSVFileImportProps) {
         {title}
       </Typography>
       {!file ? (
-        <input type="file" onChange={onFileChange} />
+        <input type="file" accept=".csv" onChange={onFileChange} />
       ) : (
         <div>
-          <button onClick={removeFile}>Remove file</button>
-          <button onClick={uploadFile}>Upload file</button>
+          <button onClick={removeFile} disabled={isUploading}>
+            Remove file
+          </button>
+          <button onClick={uploadFile} disabled={isUploading}>
+            {isUploading ? "Uploading..." : "Upload file"}
+          </button>
         </div>
       )}
     </Box>
